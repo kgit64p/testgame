@@ -110,7 +110,7 @@
     }
 
     canvas.addEventListener('click', (e) => {
-      if (inMenu() && !e.repeat) {
+      if (inMenu()) {
         const x = e.offsetX * canvas.width / canvas.clientWidth;
         const y = e.offsetY * canvas.height / canvas.clientHeight;
         const box = DIFF_BOXES.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
