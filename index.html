@@ -36,6 +36,16 @@
       cursor: pointer;
     }
     .hint { margin-top: 12px; color: #8888aa; font-size: 14px; }
+    #menu-btn {
+      font: bold 14px 'Courier New', monospace;
+      color: #00ffcc;
+      background: transparent;
+      border: 2px solid #2e2e5c;
+      border-radius: 4px;
+      padding: 2px 8px;
+      cursor: pointer;
+    }
+    #menu-btn:hover { border-color: #00ffcc; }
   </style>
 </head>
 <body>
@@ -44,9 +54,10 @@
     <span>LEVEL: <span id="level">1</span></span>
     <span>MODE: <span id="mode">MEDIUM</span></span>
     <span>LIVES: <span id="lives">❤️❤️❤️</span></span>
+    <button id="menu-btn" title="Back to menu (Esc)">MENU</button>
   </div>
   <canvas id="game" width="600" height="650"></canvas>
-  <div class="hint">⬅️ ➡️ Move | SPACE Shoot | P Pause | 1/2/3 Difficulty (on menu)</div>
+  <div class="hint">⬅️ ➡️ Move | SPACE Shoot | P Pause | ESC Menu | 1/2/3 Difficulty (on menu)</div>
 
   <script>
     const canvas = document.getElementById('game');
@@ -55,6 +66,7 @@
     const levelEl = document.getElementById('level');
     const livesEl = document.getElementById('lives');
     const modeEl = document.getElementById('mode');
+    const menuBtn = document.getElementById('menu-btn');
 
     const DIFFICULTIES = {
       easy:   { label: 'EASY',   lives: 5, speedMul: 0.7,  fireMul: 0.5, bulletMul: 0.75, shieldHp: 10, color: '#44ff88' },
@@ -103,6 +115,16 @@
 
     const inMenu = () => state === 'START' || state === 'GAME_OVER';
 
+    function goToMenu() {
+      bullets = []; eBullets = []; enemies = []; shields = []; particles = [];
+      score = 0; level = 1; lives = diff().lives; player.x = 300;
+      state = 'START';
+      updateHUD();
+    }
+
+    menuBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    menuBtn.addEventListener('click', goToMenu);
+
     function setDifficulty(k) {
       difficulty = k;
       updateHUD();
@@ -128,6 +150,7 @@
         if (e.code === 'ArrowRight' && idx < 2) setDifficulty(DIFF_KEYS[idx + 1]);
       }
       if (e.code === 'Space' || e.key === ' ') handleStartOrAction();
+      if (e.code === 'Escape' && !inMenu()) goToMenu();
       if (e.code === 'KeyP' && (state === 'PLAYING' || state === 'PAUSED')) {
         state = state === 'PLAYING' ? 'PAUSED' : 'PLAYING';
       }
@@ -319,7 +342,11 @@
       ctx.fillText(`${diff().lives} lives · ${diff().shieldHp}-hit shields`, 300, 470);
     }
 
-    function loop() { update(); draw(); requestAnimationFrame(loop); }
+    function loop() {
+      update(); draw();
+      menuBtn.style.visibility = inMenu() ? 'hidden' : 'visible';
+      requestAnimationFrame(loop);
+    }
     updateHUD();
     loop();
   </script>
