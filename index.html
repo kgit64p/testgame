@@ -123,7 +123,7 @@
       keys[e.code] = true;
       if (inMenu()) {
         const idx = DIFF_KEYS.indexOf(difficulty);
-        if (['1', '2', '3'].includes(e.key)) setDifficulty(DIFF_KEYS[+e.key - 1]);
+        if (/^(Digit|Numpad)[123]$/.test(e.code)) setDifficulty(DIFF_KEYS[+e.code.slice(-1) - 1]);
         if (e.code === 'ArrowLeft' && idx > 0) setDifficulty(DIFF_KEYS[idx - 1]);
         if (e.code === 'ArrowRight' && idx < 2) setDifficulty(DIFF_KEYS[idx + 1]);
       }
