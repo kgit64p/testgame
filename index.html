@@ -42,10 +42,11 @@
   <div id="hud">
     <span>SCORE: <span id="score">0</span></span>
     <span>LEVEL: <span id="level">1</span></span>
+    <span>MODE: <span id="mode">MEDIUM</span></span>
     <span>LIVES: <span id="lives">❤️❤️❤️</span></span>
   </div>
   <canvas id="game" width="600" height="650"></canvas>
-  <div class="hint">⬅️ ➡️ Move | SPACE Shoot | P Pause</div>
+  <div class="hint">⬅️ ➡️ Move | SPACE Shoot | P Pause | 1/2/3 Difficulty (on menu)</div>
 
   <script>
     const canvas = document.getElementById('game');
@@ -53,6 +54,17 @@
     const scoreEl = document.getElementById('score');
     const levelEl = document.getElementById('level');
     const livesEl = document.getElementById('lives');
+    const modeEl = document.getElementById('mode');
+
+    const DIFFICULTIES = {
+      easy:   { label: 'EASY',   lives: 5, speedMul: 0.7,  fireMul: 0.5, bulletMul: 0.75, shieldHp: 10, color: '#44ff88' },
+      medium: { label: 'MEDIUM', lives: 3, speedMul: 1,    fireMul: 1,   bulletMul: 1,    shieldHp: 6,  color: '#ffaa00' },
+      hard:   { label: 'HARD',   lives: 2, speedMul: 1.35, fireMul: 1.7, bulletMul: 1.25, shieldHp: 3,  color: '#ff4466' }
+    };
+    const DIFF_KEYS = ['easy', 'medium', 'hard'];
+    const DIFF_BOXES = DIFF_KEYS.map((k, i) => ({ key: k, x: 75 + i * 160, y: 400, w: 130, h: 44 }));
+    let difficulty = 'medium';
+    const diff = () => DIFFICULTIES[difficulty];
 
     let audioCtx = null;
     function beep(freq, type, dur, vol = 0.1) {
@@ -80,7 +92,7 @@
 
     function handleStartOrAction() {
       if (state === 'START' || state === 'GAME_OVER') {
-        score = 0; level = 1; lives = 3;
+        score = 0; level = 1; lives = diff().lives;
         initLevel(1); state = 'PLAYING';
       } else if (state === 'LEVEL_CLEAR') {
         level++; initLevel(level); state = 'PLAYING';
@@ -89,10 +101,33 @@
       }
     }
 
-    canvas.addEventListener('click', handleStartOrAction);
+    const inMenu = () => state === 'START' || state === 'GAME_OVER';
+
+    function setDifficulty(k) {
+      difficulty = k;
+      updateHUD();
+      beep(440, 'triangle', 0.08);
+    }
+
+    canvas.addEventListener('click', (e) => {
+      if (inMenu()) {
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) * canvas.width / rect.width;
+        const y = (e.clientY - rect.top) * canvas.height / rect.height;
+        const box = DIFF_BOXES.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+        if (box) { setDifficulty(box.key); return; }
+      }
+      handleStartOrAction();
+    });
     window.addEventListener('keydown', (e) => {
       if (['ArrowLeft', 'ArrowRight', 'Space', ' '].includes(e.key)) e.preventDefault();
       keys[e.code] = true;
+      if (inMenu()) {
+        const idx = DIFF_KEYS.indexOf(difficulty);
+        if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) setDifficulty(DIFF_KEYS[+e.code.slice(-1) - 1]);
+        if (e.code === 'ArrowLeft' && idx > 0) setDifficulty(DIFF_KEYS[idx - 1]);
+        if (e.code === 'ArrowRight' && idx < 2) setDifficulty(DIFF_KEYS[idx + 1]);
+      }
       if (e.code === 'Space' || e.key === ' ') handleStartOrAction();
       if (e.code === 'KeyP' && (state === 'PLAYING' || state === 'PAUSED')) {
         state = state === 'PLAYING' ? 'PAUSED' : 'PLAYING';
@@ -104,7 +139,8 @@
       bullets = []; eBullets = []; enemies = []; particles = [];
       player.x = 300;
       if (lvl === 1) {
-        shields = [1, 2, 3, 4].map(i => ({ x: i * 120 - 30, y: 525, w: 60, h: 20, hp: 6 }));
+        const hp = diff().shieldHp;
+        shields = [1, 2, 3, 4].map(i => ({ x: i * 120 - 30, y: 525, w: 60, h: 20, hp, maxHp: hp }));
       }
       const types = [{ e: '👾', p: 30 }, { e: '🛸', p: 20 }, { e: '👽', p: 10 }];
       const rows = Math.min(3 + Math.floor((lvl - 1) / 2), 6);
@@ -116,7 +152,7 @@
           });
         }
       }
-      dir = 1; speed = 1.2 + (lvl - 1) * 0.35;
+      dir = 1; speed = (1.2 + (lvl - 1) * 0.35) * diff().speedMul;
       updateHUD();
     }
 
@@ -124,6 +160,8 @@
       scoreEl.textContent = score;
       levelEl.textContent = level;
       livesEl.textContent = '❤️'.repeat(Math.max(0, lives));
+      modeEl.textContent = diff().label;
+      modeEl.style.color = diff().color;
     }
 
     function shoot() {
@@ -173,7 +211,7 @@
       if (enemies.length === 0) { beep(800, 'triangle', 0.3); state = 'LEVEL_CLEAR'; return; }
 
       let wall = false;
-      const curSpeed = speed + (1 - enemies.length / 32) * 1.4;
+      const curSpeed = speed + (1 - enemies.length / 32) * 1.4 * diff().speedMul;
       enemies.forEach(e => {
         e.x += dir * curSpeed;
         if (e.x > 570 || e.x < 30) wall = true;
@@ -186,13 +224,13 @@
         });
       }
 
-      if (Math.random() < 0.02 + level * 0.005) {
+      if (Math.random() < (0.02 + level * 0.005) * diff().fireMul) {
         const s = enemies[Math.floor(Math.random() * enemies.length)];
         eBullets.push({ x: s.x, y: s.y + 16 });
       }
 
       for (let i = eBullets.length - 1; i >= 0; i--) {
-        const eb = eBullets[i]; eb.y += 4.5 + level * 0.4;
+        const eb = eBullets[i]; eb.y += (4.5 + level * 0.4) * diff().bulletMul;
         if (eb.y > 650) { eBullets.splice(i, 1); continue; }
         let hit = false;
         for (let s of shields) {
@@ -218,7 +256,7 @@
 
       shields.forEach(s => {
         if (s.hp > 0) {
-          ctx.fillStyle = `rgba(0, 220, 160, ${s.hp / 6})`;
+          ctx.fillStyle = `rgba(0, 220, 160, ${s.hp / s.maxHp})`;
           ctx.fillRect(s.x, s.y, s.w, s.h);
         }
       });
@@ -257,14 +295,33 @@
           ctx.font = '20px Courier New'; ctx.fillStyle = '#fff';
           ctx.fillText(`Final Score: ${score}`, 300, 305);
           ctx.fillText('Press SPACE or Click to Restart', 300, 360);
-        } else if (state === 'PAUSED') {
+        }
+        if (inMenu()) drawDifficultyMenu();
+        if (state === 'PAUSED') {
           ctx.font = 'bold 36px Courier New'; ctx.fillStyle = '#ffaa00';
           ctx.fillText('PAUSED', 300, 300);
         }
       }
     }
 
+    function drawDifficultyMenu() {
+      ctx.font = '16px Courier New'; ctx.fillStyle = '#8888aa';
+      ctx.fillText('Select Difficulty (1/2/3, ⬅️ ➡️ or Click)', 300, 385);
+      DIFF_BOXES.forEach((b, i) => {
+        const d = DIFFICULTIES[b.key], sel = b.key === difficulty;
+        ctx.fillStyle = sel ? d.color : 'rgba(255, 255, 255, 0.05)';
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.strokeStyle = d.color; ctx.lineWidth = 2;
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+        ctx.font = 'bold 18px Courier New'; ctx.fillStyle = sel ? '#070710' : d.color;
+        ctx.fillText(`${i + 1}. ${d.label}`, b.x + b.w / 2, b.y + b.h / 2);
+      });
+      ctx.font = '14px Courier New'; ctx.fillStyle = '#aaaacc';
+      ctx.fillText(`${diff().lives} lives · ${diff().shieldHp}-hit shields`, 300, 470);
+    }
+
     function loop() { update(); draw(); requestAnimationFrame(loop); }
+    updateHUD();
     loop();
   </script>
 </body>
