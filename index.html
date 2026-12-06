@@ -83,8 +83,12 @@
       #touch { display: flex; }
       .hint { display: none; }
     }
-    @media (pointer: coarse) and (orientation: landscape) {
+    @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
       :root { --reserve: 90px; }
+      #wrap {
+        width: min(600px, calc(100vw - 2 * (36px + min(96px, 11vw) + min(120px, 14vw))),
+                   calc((100dvh - var(--reserve)) * 600 / 650));
+      }
       #touch {
         position: fixed;
         left: 12px; right: 12px; bottom: 12px;
