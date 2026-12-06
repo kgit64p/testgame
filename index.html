@@ -24,6 +24,7 @@
     }
     :root { --reserve: 120px; }
     #wrap {
+      width: min(600px, 100%, calc((100vh - var(--reserve)) * 600 / 650));
       width: min(600px, 100%, calc((100dvh - var(--reserve)) * 600 / 650));
       min-width: 260px;
       container-type: inline-size;
@@ -87,6 +88,8 @@
       :root { --reserve: 90px; }
       #wrap {
         min-width: 0;
+        width: min(600px, calc(100vw - 2 * (36px + min(96px, 11vw) + min(120px, 14vw))),
+                   calc((100vh - var(--reserve)) * 600 / 650));
         width: min(600px, calc(100vw - 2 * (36px + min(96px, 11vw) + min(120px, 14vw))),
                    calc((100dvh - var(--reserve)) * 600 / 650));
       }
