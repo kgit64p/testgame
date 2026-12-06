@@ -234,6 +234,9 @@
         press(code);
       });
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => btn.addEventListener(t, release));
+      btn.addEventListener('click', (e) => {
+        if (e.detail === 0) { press(code); keys[code] = false; }
+      });
       btn.addEventListener('contextmenu', (e) => e.preventDefault());
     });
 
