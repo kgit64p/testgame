@@ -15,21 +15,40 @@
       align-items: center;
       justify-content: center;
       min-height: 100vh;
+      min-height: 100dvh;
+      padding: 8px;
       user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+    :root { --reserve: 120px; }
+    #wrap {
+      width: min(600px, 100%, calc((100vh - var(--reserve)) * 600 / 650));
+      width: min(600px, 100%, calc((100dvh - var(--reserve)) * 600 / 650));
+      min-width: 260px;
+      container-type: inline-size;
     }
     #hud {
-      width: 600px;
+      width: 100%;
       display: flex;
+      flex-wrap: wrap;
+      gap: 4px 6px;
+      align-items: center;
       justify-content: space-between;
       padding: 12px 16px;
       background: #121225;
       border: 2px solid #2e2e5c;
       border-bottom: none;
       border-radius: 8px 8px 0 0;
-      font-size: 18px;
+      font-size: clamp(10px, 3cqi, 18px);
       font-weight: bold;
     }
     canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: none;
       background: radial-gradient(circle, #111128 0%, #05050c 100%);
       border: 2px solid #2e2e5c;
       border-radius: 0 0 8px 8px;
@@ -46,9 +65,51 @@
       cursor: pointer;
     }
     #menu-btn:hover { border-color: #00ffcc; }
+    #touch { display: none; gap: 8px; margin-top: 10px; }
+    #touch button {
+      flex: 1;
+      height: 64px;
+      font: bold 22px 'Courier New', monospace;
+      color: #00ffcc;
+      background: #121225;
+      border: 2px solid #2e2e5c;
+      border-radius: 10px;
+      touch-action: none;
+    }
+    #touch button.active { background: #2e2e5c; border-color: #00ffcc; }
+    #touch .fire { flex: 2; color: #070710; background: #00ffcc; border-color: #00ffcc; }
+    #touch .fire.active { background: #00b894; }
+    @media (pointer: coarse) {
+      :root { --reserve: 170px; }
+      #touch { display: flex; }
+      .hint { display: none; }
+    }
+    @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+      :root { --reserve: 90px; }
+      #wrap {
+        min-width: 0;
+        width: min(600px, calc(100vw - 2 * (36px + min(96px, 11vw) + min(120px, 14vw))),
+                   calc((100vh - var(--reserve)) * 600 / 650));
+        width: min(600px, calc(100vw - 2 * (36px + min(96px, 11vw) + min(120px, 14vw))),
+                   calc((100dvh - var(--reserve)) * 600 / 650));
+      }
+      #hud { padding: 6px 10px; }
+      #touch {
+        position: fixed;
+        left: 12px; right: 12px; bottom: 12px;
+        margin: 0;
+        pointer-events: none;
+      }
+      #touch button { flex: 0 0 min(96px, 11vw); height: 72px; pointer-events: auto; }
+      #touch [data-code="ArrowLeft"] { order: 1; }
+      #touch [data-code="ArrowRight"] { order: 2; margin-right: auto; }
+      #touch [data-code="KeyP"] { order: 3; }
+      #touch .fire { order: 4; flex: 0 0 min(120px, 14vw); }
+    }
   </style>
 </head>
 <body>
+  <div id="wrap">
   <div id="hud">
     <span>SCORE: <span id="score">0</span></span>
     <span>LEVEL: <span id="level">1</span></span>
@@ -57,6 +118,13 @@
     <button id="menu-btn" title="Back to menu (Esc)">MENU</button>
   </div>
   <canvas id="game" width="600" height="650"></canvas>
+  <div id="touch">
+    <button data-code="ArrowLeft" aria-label="Move left">◀</button>
+    <button data-code="KeyP" aria-label="Pause">II</button>
+    <button data-code="Space" class="fire" aria-label="Fire">FIRE</button>
+    <button data-code="ArrowRight" aria-label="Move right">▶</button>
+  </div>
+  </div>
   <div class="hint">⬅️ ➡️ Move | SPACE Shoot | P Pause | ESC Menu | 1/2/3 Difficulty (on menu)</div>
 
   <script>
@@ -140,22 +208,42 @@
       }
       handleStartOrAction();
     });
-    window.addEventListener('keydown', (e) => {
-      if (['ArrowLeft', 'ArrowRight', 'Space', ' '].includes(e.key)) e.preventDefault();
-      keys[e.code] = true;
-      if (inMenu() && !e.repeat) {
+    function press(code, repeat = false) {
+      keys[code] = true;
+      if (inMenu() && !repeat) {
         const idx = DIFF_KEYS.indexOf(difficulty);
-        if (/^(Digit|Numpad)[123]$/.test(e.code)) setDifficulty(DIFF_KEYS[+e.code.slice(-1) - 1]);
-        if (e.code === 'ArrowLeft' && idx > 0) setDifficulty(DIFF_KEYS[idx - 1]);
-        if (e.code === 'ArrowRight' && idx < 2) setDifficulty(DIFF_KEYS[idx + 1]);
+        if (/^(Digit|Numpad)[123]$/.test(code)) setDifficulty(DIFF_KEYS[+code.slice(-1) - 1]);
+        if (code === 'ArrowLeft' && idx > 0) setDifficulty(DIFF_KEYS[idx - 1]);
+        if (code === 'ArrowRight' && idx < 2) setDifficulty(DIFF_KEYS[idx + 1]);
       }
-      if (e.code === 'Space' || e.key === ' ') handleStartOrAction();
-      if (e.code === 'Escape' && !inMenu()) goToMenu();
-      if (e.code === 'KeyP' && (state === 'PLAYING' || state === 'PAUSED')) {
+      if (code === 'Space') handleStartOrAction();
+      if (code === 'Escape' && !inMenu()) goToMenu();
+      if (code === 'KeyP' && (state === 'PLAYING' || state === 'PAUSED')) {
         state = state === 'PLAYING' ? 'PAUSED' : 'PLAYING';
       }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'ArrowRight', 'Space', ' '].includes(e.key)) e.preventDefault();
+      press(e.key === ' ' ? 'Space' : e.code, e.repeat);
     });
-    window.addEventListener('keyup', (e) => keys[e.code] = false);
+    window.addEventListener('keyup', (e) => keys[e.key === ' ' ? 'Space' : e.code] = false);
+
+    document.querySelectorAll('#touch button').forEach(btn => {
+      const code = btn.dataset.code;
+      const release = () => { keys[code] = false; btn.classList.remove('active'); };
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        btn.setPointerCapture(e.pointerId);
+        btn.classList.add('active');
+        press(code);
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => btn.addEventListener(t, release));
+      btn.addEventListener('click', (e) => {
+        if (e.detail === 0) { press(code); keys[code] = false; }
+      });
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    });
 
     function initLevel(lvl) {
       bullets = []; eBullets = []; enemies = []; particles = [];
